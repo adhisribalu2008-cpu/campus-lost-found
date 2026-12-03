@@ -138,6 +138,7 @@
         .report p {
             margin: 8px 0;
             font-size: 14px;
+            overflow-wrap: anywhere;
         }
 
         .badge {
@@ -220,7 +221,7 @@
 
 <div class="container">
 
-    <!-- Report Form -->
+    <!-- REPORT FORM -->
     <div class="card">
 
         <h2 id="formTitle">Report Lost / Found Item</h2>
@@ -271,7 +272,11 @@
                 ></textarea>
             </div>
 
-            <button type="submit" class="add-btn" id="submitBtn">
+            <button
+                type="submit"
+                class="add-btn"
+                id="submitBtn"
+            >
                 Add Report
             </button>
 
@@ -287,7 +292,7 @@
         </form>
     </div>
 
-    <!-- Search -->
+    <!-- SEARCH -->
     <div class="card">
 
         <h2>Search Reports</h2>
@@ -301,6 +306,7 @@
             >
 
             <button
+                type="button"
                 class="search-btn"
                 onclick="searchItems()"
             >
@@ -308,6 +314,7 @@
             </button>
 
             <button
+                type="button"
                 class="search-btn"
                 onclick="loadItems()"
             >
@@ -324,158 +331,211 @@
 
 <script>
 
-    const API_URL = "http://localhost:3000/api/items";
+// ========================================
+// RENDER BACKEND CONNECTION
+// ========================================
 
-    let editingId = null;
+const API_URL = window.location.origin + "/api/items";
+
+let editingId = null;
 
 
-    // ==============================
-    // LOAD ITEMS
-    // ==============================
+// ========================================
+// LOAD ALL ITEMS
+// ========================================
 
-    async function loadItems() {
+async function loadItems() {
 
-        try {
+    try {
 
-            const response = await fetch(API_URL);
+        const response = await fetch(API_URL);
 
-            if (!response.ok) {
-                throw new Error("Failed to load reports");
-            }
+        if (!response.ok) {
+            throw new Error("Failed to load reports");
+        }
 
-            const items = await response.json();
+        const items = await response.json();
 
-            displayItems(items);
+        displayItems(items);
 
-        } catch (error) {
+    } catch (error) {
 
-            showMessage(
-                "Backend connection failed. Make sure server.js is running.",
-                "error"
+        console.error("Load Error:", error);
+
+        showMessage(
+            "Backend connection failed. Please try again.",
+            "error"
+        );
+    }
+}
+
+
+// ========================================
+// DISPLAY ITEMS
+// ========================================
+
+function displayItems(items) {
+
+    const reportsDiv =
+        document.getElementById("reports");
+
+    reportsDiv.innerHTML = "";
+
+    if (items.length === 0) {
+
+        reportsDiv.innerHTML = `
+            <div class="empty">
+                <h3>No reports found</h3>
+                <p>There are no lost or found reports yet.</p>
+            </div>
+        `;
+
+        return;
+    }
+
+
+    items.forEach(item => {
+
+        const report =
+            document.createElement("div");
+
+        report.className = "report";
+
+
+        const badge =
+            document.createElement("span");
+
+        badge.className =
+            "badge " +
+            (item.type === "Found"
+                ? "found"
+                : "lost");
+
+        badge.textContent =
+            item.type || "";
+
+
+        const title =
+            document.createElement("h3");
+
+        title.textContent =
+            item.itemName || "Unnamed Item";
+
+
+        const location =
+            document.createElement("p");
+
+        location.innerHTML =
+            "<strong>Location:</strong> " +
+            escapeHTML(item.location || "");
+
+
+        const description =
+            document.createElement("p");
+
+        description.innerHTML =
+            "<strong>Description:</strong> " +
+            escapeHTML(item.description || "");
+
+
+        const date =
+            document.createElement("p");
+
+        date.innerHTML =
+            "<strong>Date:</strong> " +
+            escapeHTML(
+                item.date || "Not available"
             );
 
-            console.error(error);
-        }
-    }
+
+        const actions =
+            document.createElement("div");
+
+        actions.className = "actions";
 
 
-    // ==============================
-    // DISPLAY ITEMS
-    // ==============================
+        const editButton =
+            document.createElement("button");
 
-    function displayItems(items) {
+        editButton.className = "edit-btn";
 
-        const reportsDiv = document.getElementById("reports");
+        editButton.textContent =
+            "Edit Report";
 
-        reportsDiv.innerHTML = "";
-
-        if (items.length === 0) {
-
-            reportsDiv.innerHTML = `
-                <div class="empty">
-                    <h3>No reports found</h3>
-                    <p>There are no lost or found reports yet.</p>
-                </div>
-            `;
-
-            return;
-        }
+        editButton.onclick = function () {
+            editItem(item.id);
+        };
 
 
-        items.forEach(item => {
+        const deleteButton =
+            document.createElement("button");
 
-            const report = document.createElement("div");
+        deleteButton.className =
+            "delete-btn";
 
-            report.className = "report";
+        deleteButton.textContent =
+            "Delete Report";
 
-
-            const badgeClass =
-                item.type === "Found"
-                    ? "found"
-                    : "lost";
-
-
-            report.innerHTML = `
-
-                <span class="badge ${badgeClass}">
-                    ${item.type}
-                </span>
-
-                <h3>${escapeHTML(item.itemName)}</h3>
-
-                <p>
-                    <strong>Location:</strong>
-                    ${escapeHTML(item.location)}
-                </p>
-
-                <p>
-                    <strong>Description:</strong>
-                    ${escapeHTML(item.description)}
-                </p>
-
-                <p>
-                    <strong>Date:</strong>
-                    ${item.date || ""}
-                </p>
-
-                <div class="actions">
-
-                    <button
-                        class="edit-btn"
-                        onclick="editItem(${item.id})"
-                    >
-                        Edit Report
-                    </button>
-
-                    <button
-                        class="delete-btn"
-                        onclick="deleteItem(${item.id})"
-                    >
-                        Delete Report
-                    </button>
-
-                </div>
-            `;
+        deleteButton.onclick = function () {
+            deleteItem(item.id);
+        };
 
 
-            reportsDiv.appendChild(report);
-
-        });
-
-    }
+        actions.appendChild(editButton);
+        actions.appendChild(deleteButton);
 
 
-    // ==============================
-    // ADD / UPDATE ITEM
-    // ==============================
+        report.appendChild(badge);
+        report.appendChild(title);
+        report.appendChild(location);
+        report.appendChild(description);
+        report.appendChild(date);
+        report.appendChild(actions);
 
-    document
-        .getElementById("itemForm")
-        .addEventListener("submit", async function(event) {
+
+        reportsDiv.appendChild(report);
+
+    });
+}
+
+
+// ========================================
+// ADD / UPDATE REPORT
+// ========================================
+
+document
+    .getElementById("itemForm")
+    .addEventListener(
+        "submit",
+        async function (event) {
 
             event.preventDefault();
 
 
-            const itemName =
-                document.getElementById("itemName").value.trim();
-
-            const type =
-                document.getElementById("type").value;
-
-            const location =
-                document.getElementById("location").value.trim();
-
-            const description =
-                document.getElementById("description").value.trim();
-
-
             const itemData = {
 
-                itemName,
-                type,
-                location,
-                description
+                itemName:
+                    document
+                        .getElementById("itemName")
+                        .value
+                        .trim(),
 
+                type:
+                    document
+                        .getElementById("type")
+                        .value,
+
+                location:
+                    document
+                        .getElementById("location")
+                        .value
+                        .trim(),
+
+                description:
+                    document
+                        .getElementById("description")
+                        .value
+                        .trim()
             };
 
 
@@ -487,49 +547,59 @@
                 // UPDATE
                 if (editingId !== null) {
 
-                    response = await fetch(
-                        `${API_URL}/${editingId}`,
-                        {
-                            method: "PUT",
+                    response =
+                        await fetch(
+                            `${API_URL}/${editingId}`,
+                            {
+                                method: "PUT",
 
-                            headers: {
-                                "Content-Type": "application/json"
-                            },
+                                headers: {
+                                    "Content-Type":
+                                        "application/json"
+                                },
 
-                            body: JSON.stringify(itemData)
-                        }
-                    );
+                                body:
+                                    JSON.stringify(
+                                        itemData
+                                    )
+                            }
+                        );
 
                 }
 
                 // ADD
                 else {
 
-                    response = await fetch(
-                        API_URL,
-                        {
-                            method: "POST",
+                    response =
+                        await fetch(
+                            API_URL,
+                            {
+                                method: "POST",
 
-                            headers: {
-                                "Content-Type": "application/json"
-                            },
+                                headers: {
+                                    "Content-Type":
+                                        "application/json"
+                                },
 
-                            body: JSON.stringify(itemData)
-                        }
-                    );
-
+                                body:
+                                    JSON.stringify(
+                                        itemData
+                                    )
+                            }
+                        );
                 }
 
 
-                const result = await response.json();
+                const result =
+                    await response.json();
 
 
                 if (!response.ok) {
 
                     throw new Error(
-                        result.message || "Operation failed"
+                        result.message ||
+                        "Operation failed"
                     );
-
                 }
 
 
@@ -546,296 +616,333 @@
                         "Report added successfully!",
                         "success"
                     );
-
                 }
 
 
                 resetForm();
 
-                loadItems();
-
+                await loadItems();
 
             } catch (error) {
 
-                showMessage(
-                    error.message,
-                    "error"
+                console.error(
+                    "Save Error:",
+                    error
                 );
 
+                showMessage(
+                    error.message ||
+                    "Failed to save report",
+                    "error"
+                );
             }
+        }
+    );
 
+
+// ========================================
+// EDIT REPORT
+// ========================================
+
+async function editItem(id) {
+
+    try {
+
+        const response =
+            await fetch(API_URL);
+
+
+        if (!response.ok) {
+
+            throw new Error(
+                "Failed to load reports"
+            );
+        }
+
+
+        const items =
+            await response.json();
+
+
+        const item =
+            items.find(
+                item =>
+                    String(item.id) ===
+                    String(id)
+            );
+
+
+        if (!item) {
+
+            showMessage(
+                "Report not found",
+                "error"
+            );
+
+            return;
+        }
+
+
+        document.getElementById("itemName").value =
+            item.itemName || "";
+
+        document.getElementById("type").value =
+            item.type || "";
+
+        document.getElementById("location").value =
+            item.location || "";
+
+        document.getElementById("description").value =
+            item.description || "";
+
+
+        editingId = id;
+
+
+        document.getElementById("formTitle")
+            .textContent =
+            "Edit Report";
+
+
+        document.getElementById("submitBtn")
+            .textContent =
+            "Update Report";
+
+
+        document.getElementById("cancelBtn")
+            .style.display =
+            "inline-block";
+
+
+        window.scrollTo({
+            top: 0,
+            behavior: "smooth"
         });
 
+    } catch (error) {
 
-    // ==============================
-    // EDIT ITEM
-    // ==============================
+        console.error(
+            "Edit Error:",
+            error
+        );
 
-    async function editItem(id) {
-
-        try {
-
-            const response =
-                await fetch(`${API_URL}`);
-
-            const items =
-                await response.json();
-
-
-            const item =
-                items.find(item => item.id === id);
+        showMessage(
+            "Unable to edit report",
+            "error"
+        );
+    }
+}
 
 
-            if (!item) {
+// ========================================
+// DELETE REPORT
+// ========================================
 
-                showMessage(
-                    "Report not found",
-                    "error"
-                );
+async function deleteItem(id) {
 
-                return;
-
-            }
-
-
-            document.getElementById("itemName").value =
-                item.itemName;
-
-            document.getElementById("type").value =
-                item.type;
-
-            document.getElementById("location").value =
-                item.location;
-
-            document.getElementById("description").value =
-                item.description;
+    const confirmDelete =
+        confirm(
+            "Are you sure you want to delete this report?"
+        );
 
 
-            editingId = id;
-
-
-            document.getElementById("formTitle").textContent =
-                "Edit Report";
-
-
-            document.getElementById("submitBtn").textContent =
-                "Update Report";
-
-
-            document.getElementById("cancelBtn").style.display =
-                "inline-block";
-
-
-            window.scrollTo({
-                top: 0,
-                behavior: "smooth"
-            });
-
-        } catch (error) {
-
-            showMessage(
-                "Unable to edit report",
-                "error"
-            );
-
-        }
-
+    if (!confirmDelete) {
+        return;
     }
 
 
-    // ==============================
-    // DELETE ITEM
-    // ==============================
+    try {
 
-    async function deleteItem(id) {
-
-        const confirmDelete =
-            confirm("Are you sure you want to delete this report?");
-
-
-        if (!confirmDelete) {
-            return;
-        }
-
-
-        try {
-
-            const response =
-                await fetch(
-                    `${API_URL}/${id}`,
-                    {
-                        method: "DELETE"
-                    }
-                );
-
-
-            const result =
-                await response.json();
-
-
-            if (!response.ok) {
-
-                throw new Error(
-                    result.message || "Delete failed"
-                );
-
-            }
-
-
-            showMessage(
-                "Report deleted successfully!",
-                "success"
+        const response =
+            await fetch(
+                `${API_URL}/${id}`,
+                {
+                    method: "DELETE"
+                }
             );
 
 
-            loadItems();
+        const result =
+            await response.json();
 
 
-        } catch (error) {
+        if (!response.ok) {
 
-            showMessage(
-                error.message,
-                "error"
+            throw new Error(
+                result.message ||
+                "Delete failed"
+            );
+        }
+
+
+        showMessage(
+            "Report deleted successfully!",
+            "success"
+        );
+
+
+        await loadItems();
+
+    } catch (error) {
+
+        console.error(
+            "Delete Error:",
+            error
+        );
+
+        showMessage(
+            error.message ||
+            "Failed to delete report",
+            "error"
+        );
+    }
+}
+
+
+// ========================================
+// SEARCH REPORTS
+// ========================================
+
+async function searchItems() {
+
+    const search =
+        document
+            .getElementById("searchInput")
+            .value
+            .trim();
+
+
+    if (search === "") {
+
+        await loadItems();
+
+        return;
+    }
+
+
+    try {
+
+        const response =
+            await fetch(
+                `${API_URL}/search?q=${encodeURIComponent(search)}`
             );
 
-        }
 
-    }
+        if (!response.ok) {
 
-
-    // ==============================
-    // SEARCH
-    // ==============================
-
-    async function searchItems() {
-
-        const search =
-            document
-                .getElementById("searchInput")
-                .value
-                .trim();
-
-
-        if (search === "") {
-
-            loadItems();
-
-            return;
-
-        }
-
-
-        try {
-
-            const response =
-                await fetch(
-                    `${API_URL}/search?q=${encodeURIComponent(search)}`
-                );
-
-
-            const results =
-                await response.json();
-
-
-            displayItems(results);
-
-        } catch (error) {
-
-            showMessage(
-                "Search failed",
-                "error"
+            throw new Error(
+                "Search failed"
             );
-
         }
 
+
+        const results =
+            await response.json();
+
+
+        displayItems(results);
+
+    } catch (error) {
+
+        console.error(
+            "Search Error:",
+            error
+        );
+
+        showMessage(
+            "Search failed. Please try again.",
+            "error"
+        );
     }
+}
 
 
-    // ==============================
-    // CANCEL EDIT
-    // ==============================
+// ========================================
+// CANCEL EDIT
+// ========================================
 
-    function cancelEdit() {
+function cancelEdit() {
 
-        resetForm();
-
-    }
-
-
-    // ==============================
-    // RESET FORM
-    // ==============================
-
-    function resetForm() {
-
-        document.getElementById("itemForm").reset();
+    resetForm();
+}
 
 
-        editingId = null;
+// ========================================
+// RESET FORM
+// ========================================
+
+function resetForm() {
+
+    document
+        .getElementById("itemForm")
+        .reset();
 
 
-        document.getElementById("formTitle").textContent =
-            "Report Lost / Found Item";
+    editingId = null;
 
 
-        document.getElementById("submitBtn").textContent =
-            "Add Report";
+    document.getElementById("formTitle")
+        .textContent =
+        "Report Lost / Found Item";
 
 
-        document.getElementById("cancelBtn").style.display =
-            "none";
-
-    }
-
-
-    // ==============================
-    // MESSAGE
-    // ==============================
-
-    function showMessage(message, type) {
-
-        const messageDiv =
-            document.getElementById("message");
+    document.getElementById("submitBtn")
+        .textContent =
+        "Add Report";
 
 
-        messageDiv.textContent =
-            message;
+    document.getElementById("cancelBtn")
+        .style.display =
+        "none";
+}
 
 
-        messageDiv.className =
-            `status ${type}`;
+// ========================================
+// SHOW MESSAGE
+// ========================================
+
+function showMessage(message, type) {
+
+    const messageDiv =
+        document.getElementById("message");
 
 
-        setTimeout(() => {
-
-            messageDiv.textContent = "";
-
-        }, 3000);
-
-    }
+    messageDiv.textContent =
+        message;
 
 
-    // ==============================
-    // SECURITY / HTML ESCAPE
-    // ==============================
-
-    function escapeHTML(value) {
-
-        return String(value)
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;")
-            .replace(/'/g, "&#039;");
-
-    }
+    messageDiv.className =
+        "status " + type;
 
 
-    // ==============================
-    // LOAD ON PAGE OPEN
-    // ==============================
+    setTimeout(function () {
 
-    loadItems();
+        messageDiv.textContent = "";
+
+    }, 3000);
+}
+
+
+// ========================================
+// HTML SECURITY
+// ========================================
+
+function escapeHTML(value) {
+
+    return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
+
+// ========================================
+// LOAD REPORTS WHEN PAGE OPENS
+// ========================================
+
+loadItems();
 
 </script>
 
