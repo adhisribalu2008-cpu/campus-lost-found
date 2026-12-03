@@ -1,195 +1,123 @@
 const express = require("express");
-const cors = require("cors");
 const fs = require("fs");
 const path = require("path");
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 // Middleware
-app.use(cors());
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
-// Data file location
-const dataFolder = path.join(__dirname, "data");
-const dataFile = path.join(dataFolder, "items.json");
-
-// Create data folder if it does not exist
-if (!fs.existsSync(dataFolder)) {
-    fs.mkdirSync(dataFolder, { recursive: true });
-}
+// File paths
+const dataFile = path.join(__dirname, "items.json");
+const indexFile = path.join(__dirname, "index.html");
 
 // Create items.json if it does not exist
 if (!fs.existsSync(dataFile)) {
-    fs.writeFileSync(dataFile, "[]");
+  fs.writeFileSync(dataFile, "[]", "utf8");
 }
 
-// Read items from JSON
+// Read items
 function readItems() {
-    try {
-        const data = fs.readFileSync(dataFile, "utf8");
-        return JSON.parse(data);
-    } catch (error) {
-        return [];
-    }
+  try {
+    const data = fs.readFileSync(dataFile, "utf8");
+    const items = JSON.parse(data || "[]");
+    return Array.isArray(items) ? items : [];
+  } catch (error) {
+    return [];
+  }
 }
 
-// Save items to JSON
+// Save items
 function saveItems(items) {
-    fs.writeFileSync(
-        dataFile,
-        JSON.stringify(items, null, 2)
-    );
+  fs.writeFileSync(dataFile, JSON.stringify(items, null, 2), "utf8");
 }
 
-// Home route
+// Home page
 app.get("/", (req, res) => {
-    res.send("Campus Lost & Found Backend is Running!");
+  res.sendFile(indexFile);
 });
 
 // Test route
 app.get("/api/test", (req, res) => {
-    res.json({
-        message: "Backend connection successful!"
-    });
+  res.json({
+    message: "Campus Lost and Found API is working!"
+  });
 });
 
 // Get all items
 app.get("/api/items", (req, res) => {
-    const items = readItems();
-    res.json(items);
-});
-
-// Add new item
-app.post("/api/items", (req, res) => {
-
-    const {
-        itemName,
-        type,
-        location,
-        description
-    } = req.body;
-
-    if (!itemName || !type || !location || !description) {
-        return res.status(400).json({
-            message: "Please fill all fields"
-        });
-    }
-
-    const items = readItems();
-
-    const newItem = {
-        id: Date.now(),
-        itemName: itemName,
-        type: type,
-        location: location,
-        description: description,
-        date: new Date().toLocaleDateString()
-    };
-
-    items.push(newItem);
-
-    saveItems(items);
-
-    res.status(201).json({
-        message: "Report added successfully",
-        item: newItem
-    });
-});
-
-// Update item
-app.put("/api/items/:id", (req, res) => {
-
-    const id = Number(req.params.id);
-
-    const {
-        itemName,
-        type,
-        location,
-        description
-    } = req.body;
-
-    const items = readItems();
-
-    const index = items.findIndex(
-        item => item.id === id
-    );
-
-    if (index === -1) {
-        return res.status(404).json({
-            message: "Report not found"
-        });
-    }
-
-    items[index] = {
-        ...items[index],
-        itemName,
-        type,
-        location,
-        description
-    };
-
-    saveItems(items);
-
-    res.json({
-        message: "Report updated successfully",
-        item: items[index]
-    });
-});
-
-// Delete item
-app.delete("/api/items/:id", (req, res) => {
-
-    const id = Number(req.params.id);
-
-    const items = readItems();
-
-    const updatedItems = items.filter(
-        item => item.id !== id
-    );
-
-    if (items.length === updatedItems.length) {
-        return res.status(404).json({
-            message: "Report not found"
-        });
-    }
-
-    saveItems(updatedItems);
-
-    res.json({
-        message: "Report deleted successfully"
-    });
+  res.json(readItems());
 });
 
 // Search items
 app.get("/api/items/search", (req, res) => {
+  const search = String(req.query.q || "").toLowerCase();
 
-    const search = String(
-        req.query.q || ""
-    ).toLowerCase();
+  const results = readItems().filter(item =>
+    JSON.stringify(item).toLowerCase().includes(search)
+  );
 
-    const items = readItems();
-
-    const results = items.filter(item =>
-        item.itemName.toLowerCase().includes(search) ||
-        item.type.toLowerCase().includes(search) ||
-        item.location.toLowerCase().includes(search) ||
-        item.description.toLowerCase().includes(search)
-    );
-
-    res.json(results);
+  res.json(results);
 });
 
-// 404 route
-app.use((req, res) => {
-    res.status(404).json({
-        message: "Route not found"
-    });
+// Add new item
+app.post("/api/items", (req, res) => {
+  const items = readItems();
+
+  const newItem = {
+    id: Date.now().toString(),
+    ...req.body,
+    createdAt: new Date().toISOString()
+  };
+
+  items.push(newItem);
+  saveItems(items);
+
+  res.status(201).json({
+    message: "Item added successfully",
+    item: newItem
+  });
+});
+
+// Update item
+app.put("/api/items/:id", (req, res) => {
+  const items = readItems();
+  const index = items.findIndex(
+    item => String(item.id) === req.params.id
+  );
+
+  if (index === -1) {
+    return res.status(404).json({ message: "Item not found" });
+  }
+
+  items[index] = {
+    ...items[index],
+    ...req.body,
+    id: items[index].id
+  };
+
+  saveItems(items);
+  res.json(items[index]);
+});
+
+// Delete item
+app.delete("/api/items/:id", (req, res) => {
+  const items = readItems();
+  const updatedItems = items.filter(
+    item => String(item.id) !== req.params.id
+  );
+
+  if (updatedItems.length === items.length) {
+    return res.status(404).json({ message: "Item not found" });
+  }
+
+  saveItems(updatedItems);
+  res.json({ message: "Item deleted successfully" });
 });
 
 // Start server
-app.listen(PORT, () => {
-    console.log(
-        `Backend running at http://localhost:${PORT}`
-    );
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`Campus Lost and Found is running on port ${PORT}`);
 });
